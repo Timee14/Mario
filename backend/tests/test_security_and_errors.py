@@ -73,3 +73,10 @@ def test_production_rejects_default_secret_key() -> None:
     # Strong key succeeds in production
     prod_settings = Settings(ENVIRONMENT="production", SECRET_KEY="a-very-strong-random-production-secret-key")
     assert prod_settings.ENVIRONMENT == "production"
+
+
+def test_neon_postgres_scheme_normalization() -> None:
+    """Verify legacy postgres:// URLs are normalized to postgresql:// for SQLAlchemy 2.0."""
+    s = Settings(DATABASE_URL="postgres://user:pass@ep-demo.neon.tech/neondb?sslmode=require")
+    assert s.DATABASE_URL.startswith("postgresql://")
+

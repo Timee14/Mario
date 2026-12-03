@@ -32,8 +32,11 @@ class Settings(BaseSettings):
         return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
 
     @model_validator(mode="after")
-    def validate_production_secret(self) -> "Settings":
-        """Reject insecure default SECRET_KEY when running in production mode."""
+    def normalize_and_validate(self) -> "Settings":
+        """Normalize Neon/Render postgres:// URLs and enforce strong production secrets."""
+        if self.DATABASE_URL.startswith("postgres://"):
+            self.DATABASE_URL = self.DATABASE_URL.replace("postgres://", "postgresql://", 1)
+
         if self.ENVIRONMENT.lower() == "production" and self.SECRET_KEY == DEV_DEFAULT_SECRET:
             raise ValueError("SECRET_KEY must be overridden with a strong secret in production.")
         return self

@@ -5,10 +5,11 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
 from app.config import settings
 
-# Create engine with connection pool pre-ping
+# Create engine with connection pool pre-ping and recycle for serverless Postgres (Neon)
 engine = create_engine(
     settings.DATABASE_URL,
     pool_pre_ping=True,
+    pool_recycle=300,
 )
 
 # Thread-local session factory
