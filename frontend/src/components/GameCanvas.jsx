@@ -4,13 +4,24 @@ import { createGameConfig } from '../game/config.js';
 
 /**
  * GameCanvas mounts and cleanly destroys a Phaser 3 game instance in React.
- * Forwards game events such as 'run:completed' to parent callbacks.
+ * Keeps callback in a ref so parent state updates do not destroy the active game scene.
  */
 export default function GameCanvas({ onRunCompleted }) {
   const containerRef = useRef(null);
+  const onRunCompletedRef = useRef(onRunCompleted);
+
+  useEffect(() => {
+    onRunCompletedRef.current = onRunCompleted;
+  }, [onRunCompleted]);
 
   useEffect(() => {
     let gameInstance = null;
+
+    const forwardRunCompleted = (payload) => {
+      if (onRunCompletedRef.current) {
+        onRunCompletedRef.current(payload);
+      }
+    };
 
     if (containerRef.current) {
       while (containerRef.current.firstChild) {
@@ -19,22 +30,17 @@ export default function GameCanvas({ onRunCompleted }) {
 
       const config = createGameConfig(containerRef.current);
       gameInstance = new Phaser.Game(config);
-
-      if (onRunCompleted) {
-        gameInstance.events.on('run:completed', onRunCompleted);
-      }
+      gameInstance.events.on('run:completed', forwardRunCompleted);
     }
 
     return () => {
       if (gameInstance) {
-        if (onRunCompleted) {
-          gameInstance.events.off('run:completed', onRunCompleted);
-        }
+        gameInstance.events.off('run:completed', forwardRunCompleted);
         gameInstance.destroy(true);
         gameInstance = null;
       }
     };
-  }, [onRunCompleted]);
+  }, []);
 
   return (
     <div

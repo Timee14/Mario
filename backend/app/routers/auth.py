@@ -1,10 +1,12 @@
 """Authentication router handling registration, login, and user profile retrieval."""
 
+import json
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy.orm import Session
 
 from app.database import get_db
 from app.models import PlayerProfile, User
+from app.rate_limit import enforce_login_rate_limit
 from app.schemas import Token, UserCreate, UserOut
 from app.security import (
     create_access_token,
@@ -50,7 +52,7 @@ def register(
     return user
 
 
-@router.post("/login", response_model=Token)
+@router.post("/login", response_model=Token, dependencies=[Depends(enforce_login_rate_limit)])
 async def login(
     request: Request,
     db: Session = Depends(get_db),
@@ -58,13 +60,24 @@ async def login(
     """Authenticate user with username/email and password, returning a signed JWT access token."""
     content_type = request.headers.get("content-type", "")
     if "application/json" in content_type:
-        body = await request.json()
-        username = body.get("username", "")
-        password = body.get("password", "")
+        try:
+            body = await request.json()
+        except (json.JSONDecodeError, ValueError):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Malformed JSON request body",
+            )
+        if not isinstance(body, dict):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="JSON request body must be an object",
+            )
+        username = str(body.get("username", "")).strip()
+        password = str(body.get("password", ""))
     else:
         form = await request.form()
-        username = form.get("username", "")
-        password = form.get("password", "")
+        username = str(form.get("username", "")).strip()
+        password = str(form.get("password", ""))
 
     if not username or not password:
         raise HTTPException(

@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { extractErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 /**
@@ -23,8 +24,7 @@ export default function Register() {
       await register(username, email, password);
       navigate('/play');
     } catch (err) {
-      const msg = err.response?.data?.detail || 'Registration failed. Please try again.';
-      setError(msg);
+      setError(extractErrorMessage(err, 'Registration failed. Please try again.'));
     } finally {
       setSubmitting(false);
     }

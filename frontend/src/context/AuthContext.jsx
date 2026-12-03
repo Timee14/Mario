@@ -1,29 +1,47 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { getCurrentUser, loginUser, registerUser } from '../api/client.js';
 
 const AuthContext = createContext(null);
 
-export function AuthProvider({ children }) {
-  const [token, setToken] = useState(() => localStorage.getItem('token'));
-  const [user, setUser] = useState(() => {
+function readStoredUser() {
+  try {
     const saved = localStorage.getItem('user');
     return saved ? JSON.parse(saved) : null;
-  });
+  } catch {
+    localStorage.removeItem('user');
+    return null;
+  }
+}
+
+export function AuthProvider({ children }) {
+  const [token, setToken] = useState(() => localStorage.getItem('token'));
+  const [user, setUser] = useState(readStoredUser);
   const [loading, setLoading] = useState(true);
 
+  const logout = useCallback(() => {
+    setToken(null);
+    setUser(null);
+    localStorage.removeItem('token');
+    localStorage.removeItem('user');
+  }, []);
+
   useEffect(() => {
+    let active = true;
+
     async function loadUser() {
       if (token) {
         try {
           const profile = await getCurrentUser();
-          setUser(profile);
-          localStorage.setItem('user', JSON.stringify(profile));
+          if (active) {
+            setUser(profile);
+            localStorage.setItem('user', JSON.stringify(profile));
+          }
         } catch (err) {
           console.warn('Session verification failed:', err);
-          logout();
+          if (active) logout();
         }
       }
-      setLoading(false);
+      if (active) setLoading(false);
     }
 
     loadUser();
@@ -33,8 +51,11 @@ export function AuthProvider({ children }) {
       logout();
     };
     window.addEventListener('auth:unauthorized', handleUnauthorized);
-    return () => window.removeEventListener('auth:unauthorized', handleUnauthorized);
-  }, [token]);
+    return () => {
+      active = false;
+      window.removeEventListener('auth:unauthorized', handleUnauthorized);
+    };
+  }, [token, logout]);
 
   const login = async (username, password) => {
     const data = await loginUser(username, password);
@@ -50,13 +71,6 @@ export function AuthProvider({ children }) {
     await registerUser(username, email, password);
     // Automatically log in after registration
     return await login(username, password);
-  };
-
-  const logout = () => {
-    setToken(null);
-    setUser(null);
-    localStorage.removeItem('token');
-    localStorage.removeItem('user');
   };
 
   return (
@@ -83,4 +97,3 @@ export function useAuth() {
   }
   return context;
 }
-

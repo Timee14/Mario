@@ -366,7 +366,7 @@ export default class LevelScene extends Phaser.Scene {
     });
   }
 
-  update(time, delta) {
+  update(time, _delta) {
     if (!this.isReady) return;
 
     if (this.player && !this.isGameOver) {

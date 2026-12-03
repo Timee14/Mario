@@ -10,6 +10,7 @@ from sqlalchemy.pool import StaticPool
 from app.database import Base, get_db
 from app.main import app
 from app.models import Level
+from app.rate_limit import login_rate_limiter
 
 # In-memory SQLite engine for fast, isolated tests
 TEST_DATABASE_URL = "sqlite:///:memory:"
@@ -112,6 +113,7 @@ def db_session() -> Generator[Session, None, None]:
 @pytest.fixture(scope="function")
 def client(db_session: Session) -> Generator[TestClient, None, None]:
     """Provide a FastAPI test client wired to the isolated test database."""
+    login_rate_limiter.reset()
     def override_get_db() -> Generator[Session, None, None]:
         yield db_session
 
@@ -119,3 +121,4 @@ def client(db_session: Session) -> Generator[TestClient, None, None]:
     with TestClient(app) as test_client:
         yield test_client
     app.dependency_overrides.clear()
+    login_rate_limiter.reset()

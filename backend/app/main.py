@@ -4,6 +4,8 @@ from typing import Dict
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from app.config import settings
+from app.errors import register_exception_handlers
 from app.routers import analytics, auth, game, ml, telemetry
 
 
@@ -15,19 +17,15 @@ def create_app() -> FastAPI:
         description="Backend API for the Mario Analytics platformer game.",
     )
 
-    # Allowed CORS origins
-    origins = [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-    ]
-
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=origins,
+        allow_origins=settings.cors_origins_list,
         allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
+        allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+        allow_headers=["Authorization", "Content-Type"],
     )
+
+    register_exception_handlers(app)
 
     # Register API routers
     app.include_router(auth.router, prefix="/auth", tags=["Auth"])

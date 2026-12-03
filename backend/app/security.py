@@ -25,11 +25,15 @@ oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
 
 def verify_password(plain_password: str, hashed_password: str) -> bool:
     """Verify whether a plain text password matches a stored bcrypt hash."""
+    if not plain_password or len(plain_password.encode("utf-8")) > 72:
+        return False
     return pwd_context.verify(plain_password, hashed_password)
 
 
 def get_password_hash(password: str) -> str:
     """Compute and return the bcrypt hash of a plain text password."""
+    if len(password.encode("utf-8")) > 72:
+        raise ValueError("Password must not exceed 72 bytes for bcrypt hashing.")
     return pwd_context.hash(password)
 
 

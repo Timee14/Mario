@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
+import { extractErrorMessage } from '../api/client.js';
 import { useAuth } from '../context/AuthContext.jsx';
 
 /**
@@ -24,8 +25,7 @@ export default function Login() {
       await login(username, password);
       navigate(from, { replace: true });
     } catch (err) {
-      const msg = err.response?.data?.detail || 'Login failed. Please check your credentials.';
-      setError(msg);
+      setError(extractErrorMessage(err, 'Login failed. Please check your credentials.'));
     } finally {
       setSubmitting(false);
     }

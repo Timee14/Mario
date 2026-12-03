@@ -49,23 +49,52 @@ export default function Dashboard() {
   }, []);
 
   useEffect(() => {
+    let cancelled = false;
     async function initLevels() {
       try {
         const lvlList = await fetchLevels();
-        setLevels(lvlList);
-        if (lvlList.length > 0 && !selectedLevelId) {
-          setSelectedLevelId(lvlList[0].id);
+        if (!cancelled) {
+          setLevels(lvlList);
         }
       } catch (err) {
         console.warn('Could not load levels:', err);
       }
     }
     initLevels();
-  }, [selectedLevelId]);
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
-    loadAnalytics(selectedLevelId, includeSynthetic);
-  }, [selectedLevelId, includeSynthetic, loadAnalytics]);
+    let cancelled = false;
+    async function syncAnalytics() {
+      try {
+        const [summaryData, heatmapData] = await Promise.all([
+          fetchAnalyticsSummary(includeSynthetic),
+          fetchDeathHeatmap(selectedLevelId, includeSynthetic),
+        ]);
+        if (!cancelled) {
+          setSummary(summaryData);
+          setHeatmap(heatmapData);
+          setError('');
+        }
+      } catch (err) {
+        console.error('Failed to load analytics:', err);
+        if (!cancelled) {
+          setError('Failed to load analytics data. Please verify the backend API is running.');
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false);
+        }
+      }
+    }
+    syncAnalytics();
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedLevelId, includeSynthetic]);
 
   const formatShortDate = (dateStr) => {
     if (!dateStr) return '';
@@ -100,7 +129,10 @@ export default function Dashboard() {
               <select
                 aria-label="Select Level"
                 value={selectedLevelId}
-                onChange={(e) => setSelectedLevelId(Number(e.target.value))}
+                onChange={(e) => {
+                  setLoading(true);
+                  setSelectedLevelId(Number(e.target.value));
+                }}
                 style={selectStyle}
               >
                 {levels.map((lvl) => (
@@ -116,7 +148,10 @@ export default function Dashboard() {
               <input
                 type="checkbox"
                 checked={includeSynthetic}
-                onChange={(e) => setIncludeSynthetic(e.target.checked)}
+                onChange={(e) => {
+                  setLoading(true);
+                  setIncludeSynthetic(e.target.checked);
+                }}
                 style={{ width: '16px', height: '16px', accentColor: '#e67e22', cursor: 'pointer' }}
               />
               <span>Include Synthetic Data</span>

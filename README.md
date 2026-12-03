@@ -49,7 +49,20 @@ mario-analytics/
 
 ## Getting Started
 
-### 1. Database (PostgreSQL 16)
+### 1. Quick Start with Docker Compose
+
+Run the entire stack (PostgreSQL 16 with Alembic migrations + seeding, FastAPI backend, and Nginx-served React frontend) with a single command:
+
+```bash
+docker compose up --build
+```
+
+- **Frontend:** [http://localhost:5173](http://localhost:5173) (Nginx proxies `/api/` to backend)
+- **Backend API & Docs:** [http://localhost:8000/docs](http://localhost:8000/docs)
+
+---
+
+### 2. Manual Local Setup (PostgreSQL 16)
 
 Start PostgreSQL using Docker Compose:
 

@@ -8,16 +8,33 @@ from pydantic import BaseModel, ConfigDict, Field
 class UserCreate(BaseModel):
     """Schema for registering a new user."""
 
-    username: str
-    email: str
-    password: str
+    username: str = Field(
+        ...,
+        min_length=3,
+        max_length=50,
+        pattern=r"^[a-zA-Z0-9_.-]+$",
+        description="Alphanumeric username (3-50 characters, _ . - allowed)",
+    )
+    email: str = Field(
+        ...,
+        min_length=5,
+        max_length=255,
+        pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$",
+        description="Valid email address",
+    )
+    password: str = Field(
+        ...,
+        min_length=6,
+        max_length=72,
+        description="Password (6-72 characters)",
+    )
 
 
 class UserLogin(BaseModel):
     """Schema for user login credentials."""
 
-    username: str
-    password: str
+    username: str = Field(..., min_length=1, max_length=255)
+    password: str = Field(..., min_length=1, max_length=72)
 
 
 class UserOut(BaseModel):
@@ -58,14 +75,17 @@ class LevelOut(BaseModel):
 class RunCreate(BaseModel):
     """Schema for initiating or submitting a game run."""
 
-    level_id: int
+    level_id: int = Field(..., ge=1)
     score: int = Field(default=0, ge=0, description="Run score must be non-negative")
     coins: int = Field(default=0, ge=0, description="Collected coins must be non-negative")
     enemies_stomped: int = Field(default=0, ge=0, description="Enemies stomped must be non-negative")
     deaths: int = Field(default=0, ge=0, description="Number of deaths must be non-negative")
     duration_sec: float = Field(default=0.0, ge=0.0, description="Duration in seconds must be non-negative")
     completed: bool = Field(default=False, description="Whether the run reached the goal flag")
-    difficulty_used: str = Field(default="normal", description="Difficulty used during run")
+    difficulty_used: Literal["easy", "normal", "hard"] = Field(
+        default="normal",
+        description="Difficulty used during run",
+    )
 
 
 class RunUpdate(BaseModel):
@@ -77,7 +97,10 @@ class RunUpdate(BaseModel):
     deaths: Optional[int] = Field(default=None, ge=0, description="Number of deaths must be non-negative")
     duration_sec: Optional[float] = Field(default=None, ge=0.0, description="Duration in seconds must be non-negative")
     completed: Optional[bool] = Field(default=None, description="Whether the run reached the goal flag")
-    difficulty_used: Optional[str] = Field(default=None, description="Difficulty used during run")
+    difficulty_used: Optional[Literal["easy", "normal", "hard"]] = Field(
+        default=None,
+        description="Difficulty used during run",
+    )
 
 
 class RunOut(BaseModel):

@@ -1,6 +1,6 @@
 import axios from 'axios';
 
-const API_BASE_URL = 'http://localhost:8000';
+const API_BASE_URL = import.meta.env.VITE_API_URL || 'http://localhost:8000';
 
 const apiClient = axios.create({
   baseURL: API_BASE_URL,
@@ -8,6 +8,16 @@ const apiClient = axios.create({
     'Content-Type': 'application/json',
   },
 });
+
+export function extractErrorMessage(err, fallback = 'An unexpected error occurred.') {
+  const data = err?.response?.data;
+  if (typeof data?.detail === 'string') return data.detail;
+  if (typeof data?.error?.message === 'string') return data.error.message;
+  if (Array.isArray(data?.detail)) {
+    return data.detail.map((item) => item?.msg || JSON.stringify(item)).join('; ');
+  }
+  return fallback;
+}
 
 // Request interceptor: automatically attach JWT token from localStorage
 apiClient.interceptors.request.use(

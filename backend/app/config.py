@@ -1,19 +1,42 @@
 """Application configuration management using pydantic-settings."""
 
+from typing import List
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
+
+DEV_DEFAULT_SECRET = "dev-secret-key-change-in-production-1234567890"
 
 
 class Settings(BaseSettings):
     """Application settings loaded from environment variables or .env file."""
 
     DATABASE_URL: str = "postgresql://mario:mariopassword@localhost:5432/mario_analytics"
-    SECRET_KEY: str = "dev-secret-key-change-in-production-1234567890"
+    SECRET_KEY: str = DEV_DEFAULT_SECRET
+    ENVIRONMENT: str = "development"
+    CORS_ORIGINS: str = (
+        "http://localhost:5173,http://127.0.0.1:5173,"
+        "http://localhost:3000,http://localhost,http://127.0.0.1"
+    )
+    LOGIN_RATE_LIMIT_MAX: int = 10
+    LOGIN_RATE_LIMIT_WINDOW_SEC: int = 60
 
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
     )
+
+    @property
+    def cors_origins_list(self) -> List[str]:
+        """Parse comma-separated CORS origins into a cleaned list."""
+        return [origin.strip() for origin in self.CORS_ORIGINS.split(",") if origin.strip()]
+
+    @model_validator(mode="after")
+    def validate_production_secret(self) -> "Settings":
+        """Reject insecure default SECRET_KEY when running in production mode."""
+        if self.ENVIRONMENT.lower() == "production" and self.SECRET_KEY == DEV_DEFAULT_SECRET:
+            raise ValueError("SECRET_KEY must be overridden with a strong secret in production.")
+        return self
 
 
 def get_settings() -> Settings:
@@ -22,4 +45,3 @@ def get_settings() -> Settings:
 
 
 settings = get_settings()
-

@@ -13,6 +13,24 @@ from app.security import get_current_user
 router = APIRouter()
 
 
+def _recalculate_player_profile(db: Session, user_id: int) -> None:
+    """Update aggregated avg_deaths and avg_time on the user's player profile."""
+    stats = (
+        db.query(
+            func.avg(Run.deaths).label("avg_deaths"),
+            func.avg(Run.duration_sec).label("avg_time"),
+        )
+        .filter(Run.user_id == user_id)
+        .first()
+    )
+
+    profile = db.query(PlayerProfile).filter(PlayerProfile.user_id == user_id).first()
+    if profile and stats:
+        profile.avg_deaths = float(stats.avg_deaths or 0.0)
+        profile.avg_time = float(stats.avg_time or 0.0)
+        db.commit()
+
+
 @router.get("/levels", response_model=List[LevelOut])
 def get_levels(db: Session = Depends(get_db)) -> List[Level]:
     """Return all available levels in the game."""
@@ -48,22 +66,7 @@ def create_run(
     db.commit()
     db.refresh(run)
 
-    # Recalculate user player profile aggregates
-    stats = (
-        db.query(
-            func.avg(Run.deaths).label("avg_deaths"),
-            func.avg(Run.duration_sec).label("avg_time"),
-        )
-        .filter(Run.user_id == current_user.id)
-        .first()
-    )
-
-    profile = db.query(PlayerProfile).filter(PlayerProfile.user_id == current_user.id).first()
-    if profile:
-        profile.avg_deaths = float(stats.avg_deaths or 0.0)
-        profile.avg_time = float(stats.avg_time or 0.0)
-        db.commit()
-
+    _recalculate_player_profile(db, current_user.id)
     return run
 
 
@@ -95,22 +98,7 @@ def update_run(
     db.commit()
     db.refresh(run)
 
-    # Recalculate user player profile aggregates
-    stats = (
-        db.query(
-            func.avg(Run.deaths).label("avg_deaths"),
-            func.avg(Run.duration_sec).label("avg_time"),
-        )
-        .filter(Run.user_id == current_user.id)
-        .first()
-    )
-
-    profile = db.query(PlayerProfile).filter(PlayerProfile.user_id == current_user.id).first()
-    if profile:
-        profile.avg_deaths = float(stats.avg_deaths or 0.0)
-        profile.avg_time = float(stats.avg_time or 0.0)
-        db.commit()
-
+    _recalculate_player_profile(db, current_user.id)
     return run
 
 
