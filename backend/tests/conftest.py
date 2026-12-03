@@ -49,6 +49,46 @@ def db_session() -> Generator[Session, None, None]:
             WHERE r.completed = 1;
             """)
         )
+        conn.execute(
+            text("""
+            CREATE VIEW IF NOT EXISTS v_death_heatmap AS
+            SELECT
+                r.level_id,
+                r.is_synthetic,
+                CAST((CASE WHEN e.x < 0 THEN 0 ELSE e.x END) / 160 AS INTEGER) AS bucket_index,
+                CAST((CASE WHEN e.x < 0 THEN 0 ELSE e.x END) / 160 AS INTEGER) * 5 AS tile_start,
+                CAST((CASE WHEN e.x < 0 THEN 0 ELSE e.x END) / 160 AS INTEGER) * 5 + 5 AS tile_end,
+                COUNT(e.id) AS death_count
+            FROM events e
+            JOIN runs r ON e.run_id = r.id
+            WHERE e.event_type = 'death'
+            GROUP BY
+                r.level_id,
+                r.is_synthetic,
+                CAST((CASE WHEN e.x < 0 THEN 0 ELSE e.x END) / 160 AS INTEGER);
+            """)
+        )
+        conn.execute(
+            text("""
+            CREATE VIEW IF NOT EXISTS v_level_completion_rate AS
+            SELECT
+                l.id AS level_id,
+                l.name AS level_name,
+                r.is_synthetic,
+                COUNT(r.id) AS total_runs,
+                SUM(CASE WHEN r.completed = 1 THEN 1 ELSE 0 END) AS completed_runs,
+                ROUND(
+                    COALESCE(
+                        SUM(CASE WHEN r.completed = 1 THEN 1 ELSE 0 END) * 100.0 / NULLIF(COUNT(r.id), 0),
+                        0
+                    ),
+                    2
+                ) AS completion_rate
+            FROM runs r
+            JOIN levels l ON r.level_id = l.id
+            GROUP BY l.id, l.name, r.is_synthetic;
+            """)
+        )
         conn.commit()
 
     session = TestingSessionLocal()
@@ -63,6 +103,8 @@ def db_session() -> Generator[Session, None, None]:
         session.close()
         with test_engine.connect() as conn:
             conn.execute(text("DROP VIEW IF EXISTS v_leaderboard;"))
+            conn.execute(text("DROP VIEW IF EXISTS v_death_heatmap;"))
+            conn.execute(text("DROP VIEW IF EXISTS v_level_completion_rate;"))
             conn.commit()
         Base.metadata.drop_all(bind=test_engine)
 

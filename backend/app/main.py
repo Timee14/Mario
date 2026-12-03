@@ -4,7 +4,7 @@ from typing import Dict
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-from app.routers import auth, game, telemetry
+from app.routers import analytics, auth, game, ml, telemetry
 
 
 def create_app() -> FastAPI:
@@ -33,6 +33,8 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix="/auth", tags=["Auth"])
     app.include_router(game.router, tags=["Game"])
     app.include_router(telemetry.router, prefix="/telemetry", tags=["Telemetry"])
+    app.include_router(analytics.router, prefix="/analytics", tags=["Analytics"])
+    app.include_router(ml.router, prefix="/ml", tags=["ML"])
 
     @app.get("/health", tags=["Health"])
     def get_health() -> Dict[str, str]:

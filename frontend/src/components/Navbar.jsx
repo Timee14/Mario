@@ -45,6 +45,9 @@ export default function Navbar() {
         <Link to="/leaderboard" style={linkStyle}>
           Leaderboard
         </Link>
+        <Link to="/dashboard" style={linkStyle}>
+          Dashboard
+        </Link>
       </div>
 
       <div style={{ display: 'flex', alignItems: 'center', gap: '16px' }}>

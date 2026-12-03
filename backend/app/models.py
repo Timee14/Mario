@@ -75,6 +75,7 @@ class Run(Base):
     deaths: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     duration_sec: Mapped[float] = mapped_column(Float, default=0.0, nullable=False)
     completed: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    is_synthetic: Mapped[bool] = mapped_column(Boolean, default=False, server_default="false", nullable=False, index=True)
     difficulty_used: Mapped[str] = mapped_column(String(20), nullable=False, default="normal")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

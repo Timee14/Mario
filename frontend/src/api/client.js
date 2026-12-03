@@ -59,8 +59,11 @@ export async function fetchLevels() {
   return response.data;
 }
 
-export async function startRun(levelId = 1) {
-  const response = await apiClient.post('/runs', { level_id: levelId });
+export async function startRun(levelId = 1, difficultyUsed = 'normal') {
+  const response = await apiClient.post('/runs', {
+    level_id: levelId,
+    difficulty_used: difficultyUsed,
+  });
   return response.data;
 }
 
@@ -90,6 +93,29 @@ export async function fetchMyRuns() {
 export async function fetchLeaderboard(levelId = null) {
   const url = levelId ? `/leaderboard?level_id=${levelId}` : '/leaderboard';
   const response = await apiClient.get(url);
+  return response.data;
+}
+
+// Analytics API helpers
+export async function fetchAnalyticsSummary(includeSynthetic = true) {
+  const response = await apiClient.get('/analytics/summary', {
+    params: { include_synthetic: includeSynthetic },
+  });
+  return response.data;
+}
+
+export async function fetchDeathHeatmap(levelId = 1, includeSynthetic = true) {
+  const params = { include_synthetic: includeSynthetic };
+  if (levelId) {
+    params.level_id = levelId;
+  }
+  const response = await apiClient.get('/analytics/death-heatmap', { params });
+  return response.data;
+}
+
+// ML Difficulty API helper
+export async function fetchRecommendedDifficulty() {
+  const response = await apiClient.get('/ml/difficulty', { timeout: 2000 });
   return response.data;
 }
 

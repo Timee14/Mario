@@ -115,3 +115,18 @@ Open [http://localhost:5173](http://localhost:5173) in your browser to view the 
 - **Frontend Dev Server:** Running on `http://localhost:5173`
 - **Backend Tests:** Run with `pytest` inside `backend/`
 
+---
+
+## ML Adaptive Difficulty Approach & Limitations
+
+### Pipeline Overview
+1. **Feature Engineering ([features.py](backend/app/ml/features.py)):** Aggregates per-user historical gameplay runs into five features: `avg_deaths`, `avg_duration`, `completion_rate`, `avg_stomps`, and `avg_score`.
+2. **Unsupervised Clustering ([train.py](backend/app/ml/train.py)):** Standardizes features using `StandardScaler` and trains `KMeans(n_clusters=3)`. Cluster centroids are ordered ascending by a combined z-score skill index (`completion_rate + avg_score + 0.5 * avg_stomps - avg_deaths - avg_duration`) and mapped deterministically to `Beginner`, `Intermediate`, and `Advanced`. The scaler, model, and cluster map are persisted with `joblib` and synced to `player_profiles`.
+3. **Inference & Adaptation ([predict.py](backend/app/ml/predict.py), [difficulty.js](frontend/src/game/difficulty.js)):** `GET /ml/difficulty` classifies authenticated players and maps `Beginner -> easy`, `Intermediate -> normal`, and `Advanced -> hard`. Players with fewer than 3 runs safely fall back to `normal`. Before a run starts, Phaser adjusts enemy speed (`45 / 65 / 95 px/s`) and enemy count (`2 / 4 / 6`), displays the active difficulty on the HUD, and persists `difficulty_used` on the run record.
+
+### Known Limitations
+- **Synthetic Bootstrap Bias:** Initial clusters trained on generated synthetic runs reflect simulated player archetypes (`novice`, `intermediate`, `expert`) rather than organic human distributions until enough real player data accumulates.
+- **Static Feature Aggregation:** Averaging across all historical runs ignores recent skill progression (a player who improved significantly over their last 3 runs still carries older losses in their lifetime mean) and mixes runs played across different difficulty levels (`easy`, `normal`, `hard`), creating feedback shift unless normalized or filtered by difficulty.
+- **Unlabeled KMeans Assumptions:** KMeans assumes roughly spherical, equal-variance clusters in standardized feature space; edge-case playstyles (e.g., speedrunners who skip coins vs. completionists) may be grouped together without explicit labels.
+- **Offline Retraining:** The KMeans centroids remain fixed between runs of `python backend/app/ml/train.py`; new player runs update their cluster prediction immediately, but do not re-fit centroids dynamically in real time.
+

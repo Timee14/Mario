@@ -5,7 +5,7 @@ import Phaser from 'phaser';
  * and can be stomped by the player.
  */
 export default class Enemy extends Phaser.Physics.Arcade.Sprite {
-  constructor(scene, x, y) {
+  constructor(scene, x, y, speed = 65) {
     super(scene, x, y, 'enemy');
 
     scene.add.existing(this);
@@ -15,7 +15,7 @@ export default class Enemy extends Phaser.Physics.Arcade.Sprite {
     this.setSize(20, 22);
     this.setOffset(2, 2);
 
-    this.speed = 65;
+    this.speed = speed;
     this.direction = -1; // -1 = moving left, 1 = moving right
     this.isDead = false;
 

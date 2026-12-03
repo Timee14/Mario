@@ -3,6 +3,11 @@ import Player from '../entities/Player.js';
 import Enemy from '../entities/Enemy.js';
 import Coin from '../entities/Coin.js';
 import TelemetryManager from '../telemetry.js';
+import {
+  fetchDifficultySetting,
+  getDifficultyConfig,
+  selectEnemiesForDifficulty,
+} from '../difficulty.js';
 import { startRun, updateRun } from '../../api/client.js';
 import level1Data from '../levels/level1.json';
 
@@ -15,14 +20,38 @@ export default class LevelScene extends Phaser.Scene {
     super({ key: 'LevelScene' });
   }
 
-  create() {
+  async create() {
+    this.isReady = false;
+    this._destroyed = false;
     this.score = 0;
     this.coins = 0;
     this.lives = 3;
     this.enemiesStomped = 0;
-    this.startTime = Date.now();
     this.isGameOver = false;
     this.midpointReached = false;
+    this.difficulty = 'normal';
+    this.difficultyConfig = getDifficultyConfig('normal');
+
+    // Sky background while resolving recommended difficulty
+    this.cameras.main.setBackgroundColor('#5c94fc');
+
+    // Teardown listener to stop telemetry timer and guard async setup
+    this.events.once('shutdown', () => {
+      this._destroyed = true;
+      if (this.telemetry) this.telemetry.stop();
+    });
+    this.events.once('destroy', () => {
+      this._destroyed = true;
+      if (this.telemetry) this.telemetry.stop();
+    });
+
+    // Fetch ML difficulty recommendation before building enemies and starting run
+    const diffResult = await fetchDifficultySetting();
+    if (this._destroyed) return;
+
+    this.difficulty = diffResult.difficulty;
+    this.difficultyConfig = diffResult.config;
+    this.startTime = Date.now();
 
     // Initialize telemetry manager and buffering
     this.telemetry = new TelemetryManager();
@@ -32,7 +61,7 @@ export default class LevelScene extends Phaser.Scene {
     // Create in-progress run record in backend if user is authenticated
     const token = localStorage.getItem('token');
     if (token) {
-      this.runInitPromise = startRun(1)
+      this.runInitPromise = startRun(1, this.difficulty)
         .then((run) => {
           this.currentRunId = run.id;
           this.telemetry.setRunId(run.id);
@@ -46,23 +75,12 @@ export default class LevelScene extends Phaser.Scene {
       this.runInitPromise = Promise.resolve(null);
     }
 
-    // Teardown listener to stop telemetry timer when scene shuts down
-    this.events.once('shutdown', () => {
-      if (this.telemetry) this.telemetry.stop();
-    });
-    this.events.once('destroy', () => {
-      if (this.telemetry) this.telemetry.stop();
-    });
-
     this.levelData = level1Data;
     this.levelWidthPx = this.levelData.width * this.levelData.tileSize;
     this.levelHeightPx = this.levelData.height * this.levelData.tileSize;
 
     // Set world physics bounds
     this.physics.world.setBounds(0, 0, this.levelWidthPx, this.levelHeightPx + 150);
-
-    // Sky background
-    this.cameras.main.setBackgroundColor('#5c94fc');
 
     // Build static platforms and geometry from tile grid
     this.createLevelGeometry();
@@ -78,7 +96,7 @@ export default class LevelScene extends Phaser.Scene {
     this.playerSpawn = { x: pStart.x, y: pStart.y };
     this.player = new Player(this, pStart.x, pStart.y);
 
-    // Spawn Enemies
+    // Spawn Enemies calibrated to adaptive difficulty
     this.createEnemies();
 
     // Configure Camera
@@ -90,6 +108,8 @@ export default class LevelScene extends Phaser.Scene {
 
     // Build HUD overlay
     this.createHUD();
+
+    this.isReady = true;
   }
 
   createLevelGeometry() {
@@ -140,8 +160,10 @@ export default class LevelScene extends Phaser.Scene {
   createEnemies() {
     this.enemyGroup = this.physics.add.group();
     if (this.levelData.enemies) {
-      this.levelData.enemies.forEach((e) => {
-        const enemy = new Enemy(this, e.x, e.y);
+      const spawns = selectEnemiesForDifficulty(this.levelData.enemies, this.difficulty);
+      const enemySpeed = this.difficultyConfig.enemySpeed;
+      spawns.forEach((e) => {
+        const enemy = new Enemy(this, e.x, e.y, enemySpeed);
         this.enemyGroup.add(enemy);
       });
     }
@@ -276,16 +298,22 @@ export default class LevelScene extends Phaser.Scene {
   createHUD() {
     const textStyle = {
       fontFamily: '"Press Start 2P", Courier, monospace',
-      fontSize: '14px',
+      fontSize: '13px',
       fill: '#ffffff',
       stroke: '#000000',
       strokeThickness: 3,
     };
 
-    this.scoreText = this.add.text(24, 16, 'SCORE: 00000', textStyle).setScrollFactor(0).setDepth(100);
-    this.coinsText = this.add.text(280, 16, 'COINS: 00', textStyle).setScrollFactor(0).setDepth(100);
-    this.livesText = this.add.text(500, 16, 'LIVES: 3', textStyle).setScrollFactor(0).setDepth(100);
-    this.worldText = this.add.text(680, 16, 'WORLD: 1-1', textStyle).setScrollFactor(0).setDepth(100);
+    this.scoreText = this.add.text(20, 16, 'SCORE: 00000', textStyle).setScrollFactor(0).setDepth(100);
+    this.coinsText = this.add.text(230, 16, 'COINS: 00', textStyle).setScrollFactor(0).setDepth(100);
+    this.livesText = this.add.text(410, 16, 'LIVES: 3', textStyle).setScrollFactor(0).setDepth(100);
+    this.diffText = this.add
+      .text(570, 16, `DIFF: ${this.difficultyConfig.label}`, {
+        ...textStyle,
+        fill: this.difficultyConfig.color,
+      })
+      .setScrollFactor(0)
+      .setDepth(100);
   }
 
   updateHUD() {
@@ -308,7 +336,7 @@ export default class LevelScene extends Phaser.Scene {
       deaths: deathsCount,
       duration_sec: parseFloat(durationSec.toFixed(2)),
       completed: isWin,
-      difficulty_used: 'normal',
+      difficulty_used: this.difficulty || 'normal',
     };
 
     // Finalize telemetry and update backend run
@@ -339,6 +367,8 @@ export default class LevelScene extends Phaser.Scene {
   }
 
   update(time, delta) {
+    if (!this.isReady) return;
+
     if (this.player && !this.isGameOver) {
       this.player.update(time);
 

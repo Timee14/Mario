@@ -70,6 +70,21 @@ export default function Home() {
           >
             🏆 Leaderboard
           </Link>
+          <Link
+            to="/dashboard"
+            style={{
+              backgroundColor: '#16213e',
+              border: '2px solid #0f3460',
+              color: '#3498db',
+              padding: '14px 28px',
+              borderRadius: '6px',
+              textDecoration: 'none',
+              fontWeight: 'bold',
+              fontSize: '1.1rem',
+            }}
+          >
+            📊 Analytics
+          </Link>
         </div>
 
         {isAuthenticated ? (

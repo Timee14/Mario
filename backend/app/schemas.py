@@ -92,6 +92,7 @@ class RunOut(BaseModel):
     deaths: int
     duration_sec: float
     completed: bool
+    is_synthetic: bool = False
     difficulty_used: str
     created_at: datetime
 
@@ -138,3 +139,63 @@ class TelemetryBatchOut(BaseModel):
 
     status: str = "ok"
     inserted: int
+
+
+class DeathHeatmapBucket(BaseModel):
+    """Schema for a 5-tile death heatmap bucket along a level."""
+
+    bucket_index: int
+    tile_start: int
+    tile_end: int
+    section: str
+    death_count: int
+
+
+class DailyMetricPoint(BaseModel):
+    """Schema for daily run and active-user counts over the trailing 14-day window."""
+
+    date: str
+    runs: int
+    completed_runs: int
+    active_users: int
+
+
+class DailyActiveUsersPoint(BaseModel):
+    """Schema for daily active users on a specific date."""
+
+    date: str
+    active_users: int
+
+
+class LevelCompletionRateOut(BaseModel):
+    """Schema for per-level completion statistics from v_level_completion_rate."""
+
+    level_id: int
+    level_name: str
+    total_runs: int
+    completed_runs: int
+    completion_rate: float
+
+
+class AnalyticsSummaryOut(BaseModel):
+    """Schema for aggregated gameplay analytics summary."""
+
+    total_runs: int
+    completed_runs: int
+    completion_rate: float
+    avg_duration_sec: float
+    avg_deaths: float
+    active_users_14d: int
+    daily_active_users: List[DailyActiveUsersPoint]
+    runs_per_day: List[DailyMetricPoint]
+    level_completion_rates: List[LevelCompletionRateOut]
+
+
+class DifficultyRecommendationOut(BaseModel):
+    """Schema for ML-predicted player skill label and difficulty recommendation."""
+
+    difficulty: Literal["easy", "normal", "hard"]
+    skill_label: str
+    run_count: int
+    is_fallback: bool
+    reason: str
