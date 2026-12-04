@@ -1,3 +1,4 @@
+
 """Integration tests for authentication endpoints."""
 
 from fastapi.testclient import TestClient

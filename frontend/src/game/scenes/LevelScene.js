@@ -2,6 +2,7 @@ import Phaser from 'phaser';
 import Player from '../entities/Player.js';
 import Enemy from '../entities/Enemy.js';
 import Coin from '../entities/Coin.js';
+import Mushroom from '../entities/Mushroom.js';
 import TelemetryManager from '../telemetry.js';
 import {
   fetchDifficultySetting,
@@ -114,6 +115,8 @@ export default class LevelScene extends Phaser.Scene {
 
   createLevelGeometry() {
     this.platforms = this.physics.add.staticGroup();
+    // Default allowGravity: false so emerging mushrooms stay inside the block until tween completes
+    this.mushroomGroup = this.physics.add.group({ allowGravity: false });
 
     const tiles = this.levelData.tiles;
     const tileSize = this.levelData.tileSize;
@@ -132,9 +135,40 @@ export default class LevelScene extends Phaser.Scene {
         else if (tileType === 3) texture = 'brick';
         else if (tileType === 4) texture = 'question_block';
 
-        this.platforms.create(x, y, texture);
+        const block = this.platforms.create(x, y, texture);
+        block.setData('tileType', tileType);
+
+        // Allow both clicking and bumping '?' blocks to dispense an upgrade mushroom
+        if (tileType === 4) {
+          block.setData('isUsed', false);
+          block.setInteractive({ useHandCursor: true });
+          block.on('pointerdown', () => {
+            this.activateQuestionBlock(block);
+          });
+        }
       }
     }
+  }
+
+  activateQuestionBlock(block) {
+    if (!block || block.getData('isUsed') || this.isGameOver) return;
+
+    block.setData('isUsed', true);
+    block.setTexture('question_block_used');
+    block.disableInteractive();
+
+    // Classic block bump animation
+    this.tweens.add({
+      targets: block,
+      y: block.y - 6,
+      duration: 85,
+      yoyo: true,
+      ease: 'Sine.easeOut',
+    });
+
+    // Spawn Super Mushroom upgrade rising out of the '?' block
+    const mushroom = new Mushroom(this, block.x, block.y);
+    this.mushroomGroup.add(mushroom);
   }
 
   hasGroundAt(worldX, worldY) {
@@ -148,11 +182,16 @@ export default class LevelScene extends Phaser.Scene {
   }
 
   createCoins() {
-    this.coinGroup = this.physics.add.group();
+    // Disable gravity on coin group so adding Coin instances does not overwrite allowGravity=false
+    this.coinGroup = this.physics.add.group({
+      allowGravity: false,
+      immovable: true,
+    });
     if (this.levelData.coins) {
       this.levelData.coins.forEach((c) => {
         const coin = new Coin(this, c.x, c.y);
         this.coinGroup.add(coin);
+        coin.body.setAllowGravity(false);
       });
     }
   }
@@ -178,8 +217,9 @@ export default class LevelScene extends Phaser.Scene {
   }
 
   setupCollisions() {
-    this.physics.add.collider(this.player, this.platforms);
+    this.physics.add.collider(this.player, this.platforms, this.handlePlayerPlatformCollision, null, this);
     this.physics.add.collider(this.enemyGroup, this.platforms);
+    this.physics.add.collider(this.mushroomGroup, this.platforms);
 
     this.physics.add.collider(this.enemyGroup, this.enemyGroup, (e1, e2) => {
       e1.setDirection(-e1.direction);
@@ -187,8 +227,29 @@ export default class LevelScene extends Phaser.Scene {
     });
 
     this.physics.add.overlap(this.player, this.coinGroup, this.handleCollectCoin, null, this);
+    this.physics.add.overlap(this.player, this.mushroomGroup, this.handleCollectMushroom, null, this);
     this.physics.add.collider(this.player, this.enemyGroup, this.handlePlayerEnemyCollision, null, this);
     this.physics.add.overlap(this.player, this.flagpole, this.handleReachGoal, null, this);
+  }
+
+  handlePlayerPlatformCollision(player, block) {
+    if (
+      block.getData('tileType') === 4 &&
+      !block.getData('isUsed') &&
+      (player.body.blocked.up || player.body.touching.up) &&
+      player.y > block.y + 10
+    ) {
+      this.activateQuestionBlock(block);
+    }
+  }
+
+  handleCollectMushroom(player, mushroom) {
+    if (mushroom.isCollected || mushroom.isEmerging) return;
+
+    mushroom.collect();
+    player.grow();
+    this.score += 250;
+    this.updateHUD();
   }
 
   handleCollectCoin(player, coin) {
@@ -228,6 +289,14 @@ export default class LevelScene extends Phaser.Scene {
 
   handlePlayerDamage() {
     if (this.isGameOver) return;
+
+    // Big Mario absorbs one enemy hit by shrinking back to normal size
+    if (this.player.isBig) {
+      this.player.shrink();
+      this.player.makeInvincible(1500);
+      this.player.setVelocityY(-180);
+      return;
+    }
 
     this.lives -= 1;
     this.updateHUD();
@@ -389,6 +458,14 @@ export default class LevelScene extends Phaser.Scene {
       this.enemyGroup.getChildren().forEach((enemy) => {
         if (enemy.active && enemy.update) {
           enemy.update();
+        }
+      });
+    }
+
+    if (this.mushroomGroup && !this.isGameOver) {
+      this.mushroomGroup.getChildren().forEach((mushroom) => {
+        if (mushroom.active && mushroom.update) {
+          mushroom.update();
         }
       });
     }

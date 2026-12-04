@@ -14,6 +14,7 @@ export default class BootScene extends Phaser.Scene {
     this.createEnemyTextures();
     this.createTileTextures();
     this.createCoinTexture();
+    this.createMushroomTexture();
     this.createFlagTextures();
 
     // Proceed directly to the main level scene
@@ -210,6 +211,20 @@ export default class BootScene extends Phaser.Scene {
     g.fillRect(13, 22, 3, 3);
 
     g.generateTexture('question_block', 32, 32);
+    g.clear();
+
+    // 5. Used Question Block Tile (32x32)
+    g.fillStyle(0x7f5539, 1);
+    g.fillRect(0, 0, 32, 32);
+    g.lineStyle(2, 0x4a2c18, 1);
+    g.strokeRect(1, 1, 30, 30);
+    g.fillStyle(0x4a2c18, 1);
+    g.fillRect(4, 4, 3, 3);
+    g.fillRect(25, 4, 3, 3);
+    g.fillRect(4, 25, 3, 3);
+    g.fillRect(25, 25, 3, 3);
+
+    g.generateTexture('question_block_used', 32, 32);
     g.destroy();
   }
 
@@ -232,6 +247,35 @@ export default class BootScene extends Phaser.Scene {
     g.fillRect(7, 5, 2, 10);
 
     g.generateTexture('coin', 16, 20);
+    g.destroy();
+  }
+
+  /**
+   * Procedurally draw Super Mushroom upgrade (24x24 px)
+   */
+  createMushroomTexture() {
+    const g = this.make.graphics({ x: 0, y: 0, add: false });
+
+    // Cream stem
+    g.fillStyle(0xffe5b4, 1);
+    g.fillRoundedRect(6, 13, 12, 10, 3);
+
+    // Eyes on stem
+    g.fillStyle(0x1a1a1a, 1);
+    g.fillRect(9, 15, 2, 4);
+    g.fillRect(13, 15, 2, 4);
+
+    // Red cap
+    g.fillStyle(0xe63946, 1);
+    g.fillRoundedRect(2, 2, 20, 13, 7);
+
+    // White mushroom spots
+    g.fillStyle(0xffffff, 1);
+    g.fillCircle(7, 7, 3);
+    g.fillCircle(17, 7, 3);
+    g.fillCircle(12, 5, 2.5);
+
+    g.generateTexture('mushroom', 24, 24);
     g.destroy();
   }
 

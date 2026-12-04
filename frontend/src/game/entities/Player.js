@@ -29,6 +29,7 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
 
     // State flags
     this.isInvincible = false;
+    this.isBig = false;
     this.isDead = false;
     this.isVictorious = false;
 
@@ -126,6 +127,41 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
   }
 
   /**
+   * Power-up: enlarge Mario upon collecting a Super Mushroom
+   */
+  grow() {
+    if (this.isBig) return;
+
+    this.isBig = true;
+    // Lift slightly so growing while standing doesn't clip into ground tiles
+    this.y -= 10;
+
+    this.scene.tweens.add({
+      targets: this,
+      scaleX: 1.45,
+      scaleY: 1.45,
+      duration: 240,
+      ease: 'Back.easeOut',
+    });
+  }
+
+  /**
+   * Shrink back to normal size after absorbing a hit while Big
+   */
+  shrink() {
+    if (!this.isBig) return;
+
+    this.isBig = false;
+    this.scene.tweens.add({
+      targets: this,
+      scaleX: 1,
+      scaleY: 1,
+      duration: 180,
+      ease: 'Cubic.easeOut',
+    });
+  }
+
+  /**
    * Stomp an enemy: bounce upward
    */
   bounceOffEnemy() {
@@ -136,6 +172,8 @@ export default class Player extends Phaser.Physics.Arcade.Sprite {
    * Respawn player at a coordinate
    */
   respawn(x, y) {
+    this.isBig = false;
+    this.setScale(1);
     this.setVelocity(0, 0);
     this.setPosition(x, y);
     this.makeInvincible(1500);
